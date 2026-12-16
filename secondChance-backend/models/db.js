@@ -2,27 +2,36 @@
 require('dotenv').config();
 const MongoClient = require('mongodb').MongoClient;
 
-// MongoDB connection URL with authentication options
-let url = `${process.env.MONGO_URL}`;
+const url = process.env.MONGO_URI || process.env.MONGO_URL;
+const dbName = process.env.MONGO_DB || 'secondChance';
 
 let dbInstance = null;
-const dbName = `${process.env.MONGO_DB}`;
+let connectionPromise = null;
 
 async function connectToDatabase() {
-    if (dbInstance){
-        return dbInstance
-    };
+    if (dbInstance) {
+        return dbInstance;
+    }
 
-    const client = new MongoClient(url);      
+    if (!url) {
+        throw new Error('MONGO_URI or MONGO_URL must be configured');
+    }
 
-    // Task 1: Connect to MongoDB
-    // {{insert code}}
+    if (!connectionPromise) {
+        const client = new MongoClient(url);
+        connectionPromise = client.connect()
+            .then(() => {
+                dbInstance = client.db(dbName);
+                return dbInstance;
+            })
+            .catch(async (error) => {
+                connectionPromise = null;
+                await client.close();
+                throw error;
+            });
+    }
 
-    // Task 2: Connect to database giftDB and store in variable dbInstance
-    //{{insert code}}
-
-    // Task 3: Return database instance
-    // {{insert code}}
+    return connectionPromise;
 }
 
 module.exports = connectToDatabase;

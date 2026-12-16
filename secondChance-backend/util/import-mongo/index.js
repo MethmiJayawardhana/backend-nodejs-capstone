@@ -2,20 +2,24 @@ require('dotenv').config();
 const MongoClient = require('mongodb').MongoClient;
 const fs = require('fs');
 
-// MongoDB connection URL with authentication options
-let url = `${process.env.MONGO_URL}`;
+const url = process.env.MONGO_URI || process.env.MONGO_URL;
 let filename = `${__dirname}/secondChanceItems.json`;
-const dbName = 'secondChance';
-const collectionName = 'secondChanceItems';
+const dbName = process.env.MONGO_DB || 'secondChance';
+const collectionName = process.env.MONGO_COLLECTION || 'secondChanceItems';
 
 // notice you have to load the array of items into the data object
 const data = JSON.parse(fs.readFileSync(filename, 'utf8')).docs;
 
 // connect to database and insert data into the collection
 async function loadData() {
-    const client = new MongoClient(url);
+    let client;
 
     try {
+        if (!url) {
+            throw new Error('MONGO_URI or MONGO_URL must be configured');
+        }
+
+        client = new MongoClient(url);
         // Connect to the MongoDB client
         await client.connect();
         console.log("Connected successfully to server");
@@ -39,7 +43,9 @@ async function loadData() {
         console.error(err);
     } finally {
         // Close the connection
-        await client.close();
+        if (client) {
+            await client.close();
+        }
     }
 }
 
