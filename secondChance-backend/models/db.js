@@ -19,16 +19,17 @@ async function connectToDatabase() {
 
     if (!connectionPromise) {
         const client = new MongoClient(url);
-        connectionPromise = client.connect()
-            .then(() => {
+        connectionPromise = (async () => {
+            try {
+                await client.connect();
                 dbInstance = client.db(dbName);
                 return dbInstance;
-            })
-            .catch(async (error) => {
+            } catch (error) {
                 connectionPromise = null;
                 await client.close();
                 throw error;
-            });
+            }
+        })();
     }
 
     return connectionPromise;

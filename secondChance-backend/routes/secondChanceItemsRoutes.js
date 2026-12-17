@@ -17,7 +17,17 @@ const storage = multer.diskStorage({
     });
   },
   filename: function (req, file, cb) {
-    cb(null, file.originalname); // Use the original file name
+    const originalName = file.originalname;
+    const parsedName = path.parse(originalName);
+    let filename = originalName;
+    let suffix = 1;
+
+    while (fs.existsSync(path.join(directoryPath, filename))) {
+      filename = `${parsedName.name}-${suffix}${parsedName.ext}`;
+      suffix += 1;
+    }
+
+    cb(null, filename);
   },
 });
 
@@ -48,28 +58,15 @@ router.post('/', upload.single('file'), async(req, res,next) => {
             const id = Number(item.id);
             return Number.isSafeInteger(id) && id > highestId ? id : highestId;
         }, 0);
+        const nextId = highestExistingId + 1;
 
-        const counter = await db.collection("secondChanceCounters").findOneAndUpdate(
-            { _id: "secondChanceItems" },
-            [{
-                $set: {
-                    sequence: {
-                        $add: [
-                            { $max: [{ $ifNull: ["$sequence", 0] }, highestExistingId] },
-                            1
-                        ]
-                    }
-                }
-            }],
-            { upsert: true, returnDocument: "after", includeResultMetadata: false }
-        );
-        if (!counter || !Number.isSafeInteger(counter.sequence)) {
-            throw new Error("Could not allocate a valid secondChanceItem ID");
+        if (req.file) {
+            req.body.image = `/images/${req.file.filename}`;
         }
 
         const secondChanceItem = {
             ...(req.body || {}),
-            id: String(counter.sequence),
+            id: String(nextId),
             date_added: Math.floor(Date.now() / 1000)
         };
         const result = await collection.insertOne(secondChanceItem);
