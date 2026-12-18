@@ -2,7 +2,7 @@
 require('dotenv').config();
 const MongoClient = require('mongodb').MongoClient;
 
-const url = process.env.MONGO_URI || process.env.MONGO_URL;
+const url = process.env.MONGO_URL || process.env.MONGO_URI;
 const dbName = process.env.MONGO_DB || 'secondChance';
 
 let dbInstance = null;
@@ -26,7 +26,11 @@ async function connectToDatabase() {
                 return dbInstance;
             } catch (error) {
                 connectionPromise = null;
-                await client.close();
+                try {
+                    await client.close();
+                } catch {
+                    // Preserve the original connection error.
+                }
                 throw error;
             }
         })();
